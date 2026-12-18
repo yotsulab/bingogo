@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>BINGOカード - 2026年 忘年会 ビンゴ大会</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (Rounded M+ 1c で柔らかく親しみやすい日本語フォントに) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+  
+  <style>
+    body {
+      font-family: 'M PLUS Rounded 1c', 'Inter', sans-serif;
+      background: linear-gradient(180deg, #fff5f8 0%, #ffffff 45%, #fff8fa 100%);
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* ビンゴ時の鮮やかなピンク〜オレンジグラデーション */
+    .bingo-banner {
+      background: linear-gradient(90deg, #ff4b82 0%, #ff8a5b 100%);
+      box-shadow: 0 6px 18px rgba(255, 75, 130, 0.35);
+      animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    /* リーチ時の明るいバナー */
+    .reach-banner {
+      background: linear-gradient(90deg, #ff9a9e 0%, #fecfef 100%);
+      color: #c2185b;
+      box-shadow: 0 4px 12px rgba(255, 154, 158, 0.35);
+      animation: pulseSoft 2s infinite;
+    }
+
+    /* イベント名バッジ（画像再現のブルーグレー系） */
+    .event-badge {
+      background-color: #b4c2d1;
+      color: #2c3e50;
+      box-shadow: 0 4px 10px rgba(130, 148, 168, 0.35);
+    }
+
+    /* マスのアニメーションとスタイル */
+    .bingo-cell {
+      aspect-ratio: 1 / 1;
+      transition: transform 0.12s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .bingo-cell:active {
+      transform: scale(0.92);
+    }
+    .cell-closed {
+      background-color: #ffffff;
+      border: 1.5px solid #fde2e8;
+      color: #ff5c8a;
+      box-shadow: 0 2px 5px rgba(255, 92, 138, 0.08);
+    }
+    .cell-opened {
+      background-color: #ff5c8a;
+      border: 1.5px solid #ff5c8a;
+      color: #ffffff;
+      box-shadow: 0 3px 8px rgba(255, 92, 138, 0.32);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.9); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start py-6 px-4 text-gray-800 relative overflow-x-hidden">
+
+  <!-- 紙吹雪用キャンバス（最前面・操作を邪魔しない） -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-50 w-full h-full"></canvas>
+
+  <!-- メインコンテナ（スマホ幅 max-width: 420px） -->
+  <main class="w-full max-w-[420px] flex flex-col items-center space-y-3.5 relative z-10">
+
+    <!-- トップタイトル -->
+    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-wide text-[#ff5c8a]">
+      BINGOカード
+    </h1>
+
+    <!-- イベント名バッジ（タップで編集可能） -->
+    <button
+      id="event-name-btn"
+      type="button"
+      title="タップしてイベント名を編集"
+      class="event-badge w-[94%] px-5 py-2.5 rounded-full text-center font-bold text-sm sm:text-base leading-snug transition active:scale-[0.98] cursor-pointer"
+    >
+      <span id="event-name-text">2026年 忘年会 ビンゴ大会</span>
+    </button>
+
+    <!-- ステータス表示ピル（通常 / リーチ / ビンゴのサブ表示） -->
+    <div id="status-pill" class="px-5 py-1.5 rounded-full bg-gray-100 text-gray-500 text-xs sm:text-sm font-bold tracking-wide shadow-sm">
+      プレイ中
+    </div>
+
+    <!-- 状態表示バナー -->
+    <div id="status-banner" class="w-full rounded-2xl py-3.5 px-4 text-center font-extrabold text-base sm:text-lg transition-all duration-300 bg-white/80 text-gray-500 border border-pink-100 shadow-sm">
+      タップして穴をあけてください
+    </div>
+
+    <!-- ビンゴグリッド外枠 -->
+    <section class="w-full bg-white rounded-3xl p-3 sm:p-3.5 shadow-[0_8px_28px_rgba(255,92,138,0.12)] border border-[#fce4ec]">
+      
+      <!-- B I N G O ヘッダー -->
+      <div class="grid grid-cols-5 gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
+        <div class="bg-[#ff5c8a] text-white font-extrabold text-base sm:text-lg py-1.5 rounded-xl text-center shadow-sm">B</div>
+        <div class="bg-[#ff5c8a] text-white font-extrabold text-base sm:text-lg py-1.5 rounded-xl text-center shadow-sm">I</div>
+        <div class="bg-[#ff5c8a] text-white font-extrabold text-base sm:text-lg py-1.5 rounded-xl text-center shadow-sm">N</div>
+        <div class="bg-[#ff5c8a] text-white font-extrabold text-base sm:text-lg py-1.5 rounded-xl text-center shadow-sm">G</div>
+        <div class="bg-[#ff5c8a] text-white font-extrabold text-base sm:text-lg py-1.5 rounded-xl text-center shadow-sm">O</div>
+      </div>
+
+      <!-- 5×5 マス目コンテナ -->
+      <div id="bingo-grid" class="grid grid-cols-5 gap-1.5 sm:gap-2">
+        <!-- JavaScriptで動的に生成されます -->
+      </div>
+    </section>
+
+    <!-- 下部エリア：プレイヤー名 / カードラベル -->
+    <div class="w-full pt-1 flex flex-col items-center space-y-3">
+      <button
+        id="player-name-btn"
+        type="button"
+        title="タップして名前やカード番号を編集"
+        class="w-[82%] bg-white border border-gray-200 shadow-sm rounded-2xl py-3 px-4 text-center text-gray-700 font-bold text-sm sm:text-base transition hover:border-pink-200 active:scale-[0.98] flex items-center justify-center gap-2"
+      >
+        <span id="player-name-text">忘年会 ビンゴカード</span>
+        <svg class="w-4 h-4 text-gray-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+        </svg>
+      </button>
+
+      <!-- 誤操作防止用の控えめなリセットボタン -->
+      <button
+        id="reset-btn"
+        type="button"
+        class="text-xs text-gray-400 hover:text-pink-500 underline underline-offset-4 py-2 px-3 transition cursor-pointer"
+      >
+        新しいカードを作成（リセット）
+      </button>
+    </div>
+
+  </main>
+
+  <!-- 編集用モーダル（イベント名・プレイヤー名共通） -->
+  <div id="edit-modal" class="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-xs p-5 shadow-xl animate-fade-in">
+      <h2 id="edit-modal-title" class="text-base font-bold text-gray-800 mb-3 text-center">編集</h2>
+      <input
+        id="edit-modal-input"
+        type="text"
+        maxlength="40"
+        class="w-full border-2 border-pink-100 focus:border-[#ff5c8a] rounded-xl px-3.5 py-2.5 text-sm font-medium outline-none transition mb-4"
+        placeholder="入力してください"
+      />
+      <div class="flex gap-2">
+        <button id="edit-cancel-btn" type="button" class="flex-1 py-2.5 rounded-xl bg-gray-100 text-gray-600 font-bold text-sm active:scale-95 transition">
+          キャンセル
+        </button>
+        <button id="edit-save-btn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#ff5c8a] text-white font-bold text-sm shadow-sm active:scale-95 transition">
+          保存
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- リセット確認用モーダル（alert/confirmの代わり） -->
+  <div id="reset-modal" class="fixed inset-0 bg-black/40 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-xs p-5 shadow-xl animate-fade-in text-center">
+      <div class="w-12 h-12 rounded-full bg-pink-50 text-[#ff5c8a] flex items-center justify-center mx-auto mb-3">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+        </svg>
+      </div>
+      <h2 class="text-base font-bold text-gray-800 mb-1.5">新しいカードを作成しますか？</h2>
+      <p class="text-xs text-gray-500 mb-5 leading-relaxed">
+        現在の数字と開けた状態はリセットされ、新しいビンゴカードがランダムに生成されます。
+      </p>
+      <div class="flex gap-2">
+        <button id="reset-cancel-btn" type="button" class="flex-1 py-2.5 rounded-xl bg-gray-100 text-gray-600 font-bold text-sm active:scale-95 transition">
+          やめる
+        </button>
+        <button id="reset-confirm-btn" type="button" class="flex-1 py-2.5 rounded-xl bg-[#ff5c8a] text-white font-bold text-sm shadow-sm active:scale-95 transition">
+          作成する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==============================
+    // 定数と状態管理
+    // ==============================
+    const STORAGE_KEY = 'bounenkai_bingo_card_v1';
+    const DEFAULT_EVENT_NAME = '2026年 忘年会 ビンゴ大会';
+    const DEFAULT_PLAYER_NAME = '忘年会 ビンゴカード';
+
+    let state = {
+      // 5x5 の配列（行優先：board[row][col]）
+      // 各要素: { value: number|'FREE', opened: boolean }
+      board: [],
+      eventName: DEFAULT_EVENT_NAME,
+      playerName: DEFAULT_PLAYER_NAME,
+      wasBingo: false
+    };
+
+    // DOM要素
+    const gridEl = document.getElementById('bingo-grid');
+    const statusPillEl = document.getElementById('status-pill');
+    const statusBannerEl = document.getElementById('status-banner');
+    const eventNameBtn = document.getElementById('event-name-btn');
+    const eventNameText = document.getElementById('event-name-text');
+    const playerNameBtn = document.getElementById('player-name-btn');
+    const playerNameText = document.getElementById('player-name-text');
+    const resetBtn = document.getElementById('reset-btn');
+
+    // モーダル要素
+    const editModal = document.getElementById('edit-modal');
+    const editModalTitle = document.getElementById('edit-modal-title');
+    const editModalInput = document.getElementById('edit-modal-input');
+    const editCancelBtn = document.getElementById('edit-cancel-btn');
+    const editSaveBtn = document.getElementById('edit-save-btn');
+    let currentEditTarget = null; // 'event' | 'player'
+
+    const resetModal = document.getElementById('reset-modal');
+    const resetCancelBtn = document.getElementById('reset-cancel-btn');
+    const resetConfirmBtn = document.getElementById('reset-confirm-btn');
+
+    // ==============================
+    // ビンゴカード生成・保存・読込
+    // ==============================
+    function shuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function generateNewBoard() {
+      // B:1-15, I:16-30, N:31-45, G:46-60, O:61-75
+      const columns = [];
+      for (let c = 0; c < 5; c++) {
+        const min = c * 15 + 1;
+        const pool = [];
+        for (let n = min; n < min + 15; n++) {
+          pool.push(n);
+        }
+        columns.push(shuffle(pool).slice(0, 5));
+      }
+
+      const board = [];
+      for (let r = 0; r < 5; r++) {
+        const row = [];
+        for (let c = 0; c < 5; c++) {
+          if (r === 2 && c === 2) {
+            row.push({ value: 'FREE', opened: true });
+          } else {
+            row.push({ value: columns[c][r], opened: false });
+          }
+        }
+        board.push(row);
+      }
+      return board;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('localStorageへの保存に失敗しました:', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed.board) && parsed.board.length === 5) {
+            state = {
+              board: parsed.board,
+              eventName: parsed.eventName || DEFAULT_EVENT_NAME,
+              playerName: parsed.playerName || DEFAULT_PLAYER_NAME,
+              wasBingo: Boolean(parsed.wasBingo)
+            };
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('localStorageの読み込みに失敗しました:', e);
+      }
+      // 初回または復元失敗時は新規生成
+      state.board = generateNewBoard();
+      state.eventName = DEFAULT_EVENT_NAME;
+      state.playerName = DEFAULT_PLAYER_NAME;
+      state.wasBingo = false;
+      saveState();
+    }
+
+    // ==============================
+    // リーチ・ビンゴ判定（全12ライン）
+    // ==============================
+    function evaluateBoard() {
+      const lines = [];
+
+      // 横5ライン
+      for (let r = 0; r < 5; r++) {
+        lines.push(state.board[r]);
+      }
+      // 縦5ライン
+      for (let c = 0; c < 5; c++) {
+        lines.push([
+          state.board[0][c],
+          state.board[1][c],
+          state.board[2][c],
+          state.board[3][c],
+          state.board[4][c]
+        ]);
+      }
+      // 斜め2ライン
+      lines.push([
+        state.board[0][0], state.board[1][1], state.board[2][2], state.board[3][3], state.board[4][4]
+      ]);
+      lines.push([
+        state.board[0][4], state.board[1][3], state.board[2][2], state.board[3][1], state.board[4][0]
+      ]);
+
+      let bingoCount = 0;
+      let reachCount = 0;
+
+      for (const line of lines) {
+        const openedCount = line.filter(cell => cell.opened).length;
+        if (openedCount === 5) {
+          bingoCount++;
+        } else if (openedCount === 4) {
+          reachCount++;
+        }
+      }
+
+      return { bingoCount, reachCount };
+    }
+
+    // ==============================
+    // UI描画
+    // ==============================
+    function render() {
+      eventNameText.textContent = state.eventName;
+      playerNameText.textContent = state.playerName;
+
+      // グリッド描画
+      gridEl.innerHTML = '';
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < 5; c++) {
+          const cell = state.board[r][c];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `bingo-cell rounded-xl sm:rounded-2xl flex items-center justify-center font-extrabold select-none cursor-pointer ${
+            cell.opened ? 'cell-opened' : 'cell-closed'
+          }`;
+
+          if (cell.value === 'FREE') {
+            btn.classList.add('text-sm', 'sm:text-base', 'tracking-tight');
+            btn.textContent = 'FREE';
+          } else {
+            btn.classList.add('text-lg', 'sm:text-xl');
+            btn.textContent = String(cell.value);
+          }
+
+          btn.setAttribute('aria-pressed', String(cell.opened));
+          btn.addEventListener('click', () => toggleCell(r, c));
+          gridEl.appendChild(btn);
+        }
+      }
+
+      // ステータス判定とバナー更新
+      const { bingoCount, reachCount } = evaluateBoard();
+      updateStatusUI(bingoCount, reachCount);
+    }
+
+    function updateStatusUI(bingoCount, reachCount) {
+      // クラスリセット
+      statusBannerEl.className = 'w-full rounded-2xl py-3.5 px-4 text-center font-extrabold text-base sm:text-lg transition-all duration-300';
+      statusPillEl.className = 'px-5 py-1.5 rounded-full text-xs sm:text-sm font-bold tracking-wide shadow-sm transition-colors';
+
+      if (bingoCount > 0) {
+        statusBannerEl.classList.add('bingo-banner', 'text-white');
+        statusBannerEl.textContent = 'BINGO! おめでとうございます!';
+        statusPillEl.classList.add('bg-pink-100', 'text-[#e91e63]');
+        statusPillEl.textContent = bingoCount > 1 ? `${bingoCount} BINGO 達成!` : 'BINGO 達成!';
+
+        // 新たにビンゴになったタイミングで紙吹雪を発射
+        if (!state.wasBingo) {
+          state.wasBingo = true;
+          saveState();
+          launchConfetti();
+        }
+      } else if (reachCount > 0) {
+        state.wasBingo = false;
+        statusBannerEl.classList.add('reach-banner');
+        statusBannerEl.textContent = 'REACH! あと1つ！';
+        statusPillEl.classList.add('bg-rose-50', 'text-[#ff5c8a]');
+        statusPillEl.textContent = `${reachCount} リーチ中`;
+      } else {
+        state.wasBingo = false;
+        statusBannerEl.classList.add('bg-white/90', 'text-gray-500', 'border', 'border-pink-100', 'shadow-sm');
+        statusBannerEl.textContent = 'タップして穴をあけてください';
+        statusPillEl.classList.add('bg-gray-100', 'text-gray-500');
+        statusPillEl.textContent = 'プレイ中';
+      }
+    }
+
+    function toggleCell(r, c) {
+      // FREEマスもトグル可能にしたい場合はここをそのまま反転。誤操作防止で固定したい場合はreturnする。
+      // 要件「各マスをタップすると開閉（マーク状態）がトグルで切り替わる」に従いトグル可能にする。
+      state.board[r][c].opened = !state.board[r][c].opened;
+      saveState();
+      render();
+    }
+
+    // ==============================
+    // モーダル操作（イベント名・プレイヤー名・リセット）
+    // ==============================
+    function openEditModal(target) {
+      currentEditTarget = target;
+      if (target === 'event') {
+        editModalTitle.textContent = 'イベント名を編集';
+        editModalInput.value = state.eventName;
+        editModalInput.placeholder = '例：2026年 忘年会 ビンゴ大会';
+      } else {
+        editModalTitle.textContent = 'カード名・参加者名を編集';
+        editModalInput.value = state.playerName;
+        editModalInput.placeholder = '例：山田太郎 ビンゴカード';
+      }
+      editModal.classList.remove('hidden');
+      editModal.classList.add('flex');
+      setTimeout(() => editModalInput.focus(), 50);
+    }
+
+    function closeEditModal() {
+      editModal.classList.add('hidden');
+      editModal.classList.remove('flex');
+      currentEditTarget = null;
+    }
+
+    eventNameBtn.addEventListener('click', () => openEditModal('event'));
+    playerNameBtn.addEventListener('click', () => openEditModal('player'));
+    editCancelBtn.addEventListener('click', closeEditModal);
+    editModal.addEventListener('click', (e) => {
+      if (e.target === editModal) closeEditModal();
+    });
+
+    editSaveBtn.addEventListener('click', () => {
+      const value = editModalInput.value.trim();
+      if (currentEditTarget === 'event') {
+        state.eventName = value || DEFAULT_EVENT_NAME;
+      } else if (currentEditTarget === 'player') {
+        state.playerName = value || DEFAULT_PLAYER_NAME;
+      }
+      saveState();
+      render();
+      closeEditModal();
+    });
+
+    editModalInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        editSaveBtn.click();
+      }
+    });
+
+    // リセット確認モーダル
+    resetBtn.addEventListener('click', () => {
+      resetModal.classList.remove('hidden');
+      resetModal.classList.add('flex');
+    });
+
+    function closeResetModal() {
+      resetModal.classList.add('hidden');
+      resetModal.classList.remove('flex');
+    }
+
+    resetCancelBtn.addEventListener('click', closeResetModal);
+    resetModal.addEventListener('click', (e) => {
+      if (e.target === resetModal) closeResetModal();
+    });
+
+    resetConfirmBtn.addEventListener('click', () => {
+      state.board = generateNewBoard();
+      state.wasBingo = false;
+      saveState();
+      render();
+      closeResetModal();
+    });
+
+    // ==============================
+    // 紙吹雪アニメーション（外部ライブラリ不要・軽量Canvas）
+    // ==============================
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    let animationFrameId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function launchConfetti() {
+      const colors = ['#ff5c8a', '#ff8a5b', '#ffd166', '#ff99c8', '#a0c4ff', '#ffffff'];
+      const count = 90;
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: canvas.width * (0.2 + Math.random() * 0.6),
+          y: -10 - Math.random() * 80,
+          w: 6 + Math.random() * 7,
+          h: 6 + Math.random() * 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          vx: (Math.random() - 0.5) * 6,
+          vy: 2.5 + Math.random() * 4.5,
+          rotation: Math.random() * 360,
+          rotationSpeed: (Math.random() - 0.5) * 10,
+          opacity: 1
+        });
+      }
+      if (!animationFrameId) {
+        animateConfetti();
+      }
+    }
+
+    function animateConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.06; // 軽い重力
+        p.rotation += p.rotationSpeed;
+
+        if (p.y > canvas.height - 60) {
+          p.opacity -= 0.02;
+        }
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rotation * Math.PI) / 180);
+        ctx.globalAlpha = Math.max(0, p.opacity);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+
+        if (p.y > canvas.height + 20 || p.opacity <= 0) {
+          particles.splice(i, 1);
+        }
+      }
+
+      if (particles.length > 0) {
+        animationFrameId = requestAnimationFrame(animateConfetti);
+      } else {
+        animationFrameId = null;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    // 初期化実行
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      render();
+    });
+  </script>
+</body>
+</html>
